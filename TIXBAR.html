@@ -1,0 +1,1541 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Penukaran Tiket Konser Barcode — TIXBAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+  <style>
+    /* Layout: sticky bar, headline dengan kartu nota bergerigi, alur 3 langkah, katalog tiket konser berfilter, slide-over drawer + generator barcode e-ticket */
+    :root {
+      color-scheme: light;
+      --bg: #f2f7f5;
+      --surface: #ffffff;
+      --fg: #10302d;
+      --muted: #4f6b67;
+      --line: #cfdfdb;
+      --brand: #0e4f48;
+      --brand-fg: #ffffff;
+      --accent: #ff6a13;
+      --accent-fg: #1c0b00;
+      --ok: #1b7f4b;
+      --font-display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+      --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --shadow: 0 1px 0 rgba(16, 48, 45, .06), 0 8px 24px -12px rgba(16, 48, 45, .25);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1b19;
+        --surface: #122826;
+        --fg: #e6f2ef;
+        --muted: #9db8b3;
+        --line: #244240;
+        --brand: #2fb3a4;
+        --brand-fg: #06201d;
+        --accent: #ff8a3d;
+        --accent-fg: #1c0b00;
+        --ok: #5fd394;
+        --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .7);
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1b19;
+      --surface: #122826;
+      --fg: #e6f2ef;
+      --muted: #9db8b3;
+      --line: #244240;
+      --brand: #2fb3a4;
+      --brand-fg: #06201d;
+      --accent: #ff8a3d;
+      --accent-fg: #1c0b00;
+      --ok: #5fd394;
+      --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .7);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden]:not([hidden="until-found" i]) { display: none !important; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 400 16px/1.55 var(--font-body);
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+      padding-block: 0 96px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: env(safe-area-inset-top, 0px);
+      z-index: 30;
+      background: var(--bg);
+    }
+
+    h1, h2, h3 {
+      font-family: var(--font-display);
+      line-height: 1.08;
+      margin: 0;
+      text-wrap: balance;
+    }
+
+    p { margin: 0; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+
+    /* Sticky Top Bar */
+    .bar {
+      position: sticky;
+      top: env(safe-area-inset-top, 0px);
+      z-index: 20;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+      margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+      padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    }
+
+    .bar .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .logo {
+      font: 800 1.5rem/1 var(--font-display);
+      letter-spacing: .02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--brand);
+      text-decoration: none;
+    }
+
+    .logo i {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+    }
+
+    .nav {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: .95rem;
+    }
+
+    .nav a:hover { color: var(--fg); }
+
+    .cartbtn {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 700;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .cartbtn b {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-radius: 99px;
+      min-width: 22px;
+      height: 22px;
+      display: inline-grid;
+      place-items: center;
+      font-size: .8rem;
+      padding: 0 6px;
+    }
+
+    @media (max-width: 620px) {
+      .nav a { display: none; }
+    }
+
+    /* Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 40px;
+      align-items: center;
+      padding-block: 48px 40px;
+    }
+
+    .eyebrow {
+      font-weight: 700;
+      font-size: .8rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .hero h1 {
+      font-size: clamp(2.6rem, 7vw, 4.6rem);
+      font-weight: 800;
+      margin-top: 10px;
+      color: var(--brand);
+    }
+
+    .hero h1 small {
+      display: block;
+      font-size: .34em;
+      font-weight: 600;
+      color: var(--fg);
+      letter-spacing: .01em;
+      margin-top: 12px;
+      line-height: 1.3;
+    }
+
+    .hero p.lead {
+      max-width: 48ch;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .cta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 26px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn.pri { background: var(--accent); color: var(--accent-fg); }
+    .btn.sec { background: transparent; color: var(--fg); border: 1.5px solid var(--line); }
+    .btn.pri:hover { filter: brightness(1.05); }
+    .btn.sec:hover { background: var(--surface); }
+    .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+    /* Nota / E-Ticket Card */
+    .nota {
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      padding: 22px 22px 30px;
+      position: relative;
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      font-size: .88rem;
+      --zig: 10px;
+      -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zig) 100%;
+      mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zig) 100%;
+    }
+
+    .nota h3 {
+      font: 800 1.1rem var(--font-display);
+      text-align: center;
+      letter-spacing: .08em;
+    }
+
+    .nota .sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: .78rem;
+      margin-bottom: 12px;
+    }
+
+    .nota .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 0;
+    }
+
+    .nota .row span:first-child { min-width: 0; }
+    .nota hr { border: 0; border-top: 1.5px dashed var(--line); margin: 10px 0; }
+    .nota .tot { font-weight: 700; font-size: 1rem; }
+
+    .nota .mini-barcode {
+      margin: 12px auto 6px;
+      height: 36px;
+      width: 82%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--fg) 0px, var(--fg) 2px,
+        transparent 2px, transparent 5px,
+        var(--fg) 5px, var(--fg) 9px,
+        transparent 9px, transparent 11px,
+        var(--fg) 11px, var(--fg) 12px,
+        transparent 12px, transparent 16px
+      );
+      opacity: .85;
+    }
+
+    .nota .code-lbl {
+      text-align: center;
+      font-size: .74rem;
+      letter-spacing: .2em;
+      color: var(--muted);
+    }
+
+    .nota .stamp {
+      margin-top: 10px;
+      text-align: center;
+      color: var(--ok);
+      font-weight: 700;
+      letter-spacing: .1em;
+    }
+
+    @media (max-width: 820px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding-block: 32px 28px;
+      }
+    }
+
+    /* Sections */
+    section { padding-block: 36px; }
+
+    .sec-h {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .sec-h h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 800; }
+    .sec-h p { color: var(--muted); max-width: 48ch; }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      counter-reset: s;
+    }
+
+    .steps li {
+      counter-increment: s;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .steps li::before {
+      content: counter(s);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: var(--brand-fg);
+      font: 800 1rem var(--font-display);
+      display: grid;
+      place-items: center;
+      margin-bottom: 6px;
+    }
+
+    .steps h3 { font-size: 1.15rem; }
+    .steps p { color: var(--muted); font-size: .95rem; }
+
+    @media (max-width: 760px) {
+      .steps { grid-template-columns: 1fr; }
+    }
+
+    /* Catalog & Filter */
+    .tools {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .chip {
+      border: 1.5px solid var(--line);
+      background: transparent;
+      border-radius: 99px;
+      padding: 7px 14px;
+      font-weight: 500;
+      font-size: .92rem;
+    }
+
+    .chip[aria-pressed="true"] {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border-color: var(--brand);
+    }
+
+    .search {
+      flex: 1;
+      min-width: 220px;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 14px;
+    }
+
+    .item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .item .top {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .mono {
+      flex: none;
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: hsl(var(--h) 62% 40%);
+      color: #fff;
+      font: 800 1.15rem var(--font-display);
+      display: grid;
+      place-items: center;
+    }
+
+    .store {
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .item h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      font-family: var(--font-body);
+    }
+
+    .item .desc {
+      color: var(--muted);
+      font-size: .9rem;
+      flex: 1;
+    }
+
+    .item .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .price {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .add {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: 0;
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-weight: 700;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1.5px solid var(--line);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+
+    .stepper button {
+      width: 34px;
+      height: 34px;
+      border: 0;
+      background: transparent;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .stepper button:hover { background: var(--line); }
+
+    .stepper span {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty {
+      padding: 28px;
+      border: 1.5px dashed var(--line);
+      border-radius: 14px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: .85rem;
+      margin-top: 14px;
+    }
+
+    /* Info Cards */
+    .info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .info div {
+      border-top: 3px solid var(--accent);
+      background: var(--surface);
+      padding: 16px 18px;
+      border-radius: 0 0 12px 12px;
+      min-width: 0;
+    }
+
+    .info h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .info p { color: var(--muted); font-size: .93rem; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--line);
+      margin-top: 24px;
+      padding-block: 26px;
+      color: var(--muted);
+      font-size: .9rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    footer b { color: var(--brand); font-family: var(--font-display); }
+
+    /* Floating Bar */
+    .float {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+      pointer-events: none;
+    }
+
+    .float button {
+      pointer-events: auto;
+      display: flex;
+      margin: 0 auto;
+      max-width: 520px;
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--brand);
+      color: var(--brand-fg);
+      border: 0;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+    }
+
+    /* Slide-over Sheet */
+    .scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 20, 18, .55);
+    }
+
+    .sheet {
+      position: fixed;
+      z-index: 41;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: min(460px, 100%);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, .3);
+    }
+
+    .sheet header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 14px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .sheet header h2 { font-size: 1.4rem; }
+
+    .x {
+      border: 0;
+      background: transparent;
+      font-size: 1.6rem;
+      line-height: 1;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+    }
+
+    .x:hover { background: var(--line); }
+
+    .sbody {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px max(18px, env(safe-area-inset-right, 0px)) 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .line {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .line .nm { min-width: 0; flex: 1; }
+    .line .nm b { display: block; font-weight: 600; }
+    .line .nm small { color: var(--muted); }
+
+    .sum {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sum .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      color: var(--muted);
+    }
+
+    .sum .row.t {
+      color: var(--fg);
+      font-weight: 800;
+      font-size: 1.1rem;
+      border-top: 1.5px dashed var(--line);
+      margin-top: 6px;
+      padding-top: 9px;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-weight: 500;
+      font-size: .92rem;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    select,
+    textarea {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      width: 100%;
+    }
+
+    textarea { resize: vertical; min-height: 64px; }
+
+    .err {
+      color: #c0392b;
+      font-size: .88rem;
+      min-height: 1.2em;
+      font-weight: 500;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .err { color: #ff8f80; }
+    }
+    :root[data-theme="dark"] .err { color: #ff8f80; }
+
+    /* E-Ticket Barcode Result Card */
+    .result {
+      background: var(--surface);
+      border: 2px solid var(--ok);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ticket-box {
+      background: #ffffff;
+      color: #10302d;
+      border: 1.5px dashed #9db8b3;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    }
+
+    .ticket-box .t-head {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #0e4f48;
+      letter-spacing: .06em;
+    }
+
+    .ticket-box .t-meta {
+      font-size: .78rem;
+      color: #4f6b67;
+      margin-top: 2px;
+    }
+
+    .ticket-box .t-holder {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cfdfdb;
+      text-align: left;
+      font-size: .8rem;
+      line-height: 1.45;
+    }
+
+    .barcode-wrap {
+      margin: 14px auto 6px;
+      padding: 10px 8px 6px;
+      background: #ffffff;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .barcode-wrap svg {
+      width: 100%;
+      max-width: 280px;
+      height: 64px;
+      display: block;
+    }
+
+    .barcode-code {
+      margin-top: 6px;
+      font-weight: 700;
+      font-size: .88rem;
+      letter-spacing: .18em;
+      color: #10302d;
+    }
+
+    .result textarea {
+      min-height: 125px;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: .8rem;
+    }
+
+    .result p.hint { font-size: .88rem; color: var(--muted); }
+
+    .row2 {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .row2 .btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 11px 14px;
+      font-size: .92rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .item, .btn, .chip, .add {
+        transition: transform .15s, background .15s, filter .15s;
+      }
+      .item:hover { transform: translateY(-2px); }
+    }
+
+    /* Print Styling for E-Ticket */
+    @media print {
+      body * { visibility: hidden; }
+      #ticketPrintArea, #ticketPrintArea * { visibility: visible; }
+      #ticketPrintArea {
+        position: fixed;
+        left: 50%;
+        top: 24px;
+        transform: translateX(-50%);
+        width: 360px;
+        border: 2px solid #000;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Bar -->
+  <div class="bar">
+    <div class="wrap">
+      <a class="logo" href="#"><i></i>TIXBAR</a>
+      <div class="nav">
+        <a href="#cara">Cara tukar</a>
+        <a href="#tiket">Jadwal &amp; Tiket</a>
+        <a href="#ketentuan">Ketentuan</a>
+        <button class="cartbtn" id="openCart" type="button" aria-label="Buka tiket pilihan">
+          Tiket Saya <b id="cnt">0</b>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="wrap">
+    <!-- Hero 2 Kolom -->
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Sistem E-Ticket &amp; Booth Penukaran Resmi</p>
+        <h1>
+          TIXBAR
+          <small>Penukaran Tiket Konser Barcode. Pilih konser, pesan e-ticket, tukar barcode di pintu masuk.</small>
+        </h1>
+        <p class="lead">
+          Soundrenaline, Synchronize Fest, Java Jazz, hingga tur konser stadion. Pilih kategori tiketmu, lengkapi data identitas, dan dapatkan barcode unik untuk dipindai langsung di loket penukaran venue tanpa antre panjang.
+        </p>
+        <div class="cta">
+          <a class="btn pri" href="#tiket">Pilih tiket konser</a>
+          <a class="btn sec" href="#cara">Lihat cara tukar</a>
+        </div>
+      </div>
+
+      <!-- Nota E-Ticket Barcode -->
+      <aside class="nota" aria-label="Contoh nota e-ticket barcode">
+        <h3>NOTA E-TICKET BARCODE</h3>
+        <p class="sub">contoh bukti penukaran tiket</p>
+        <div class="row"><span>2x Festival Zone (Day 1)</span><span>Rp700.000</span></div>
+        <div class="row"><span>1x VIP Soundcheck Pass</span><span>Rp950.000</span></div>
+        <div class="row"><span>1x Tribune A - Upper</span><span>Rp250.000</span></div>
+        <hr>
+        <div class="row"><span>Biaya admin (4 tiket)</span><span>Rp60.000</span></div>
+        <div class="row tot"><span>Total bayar</span><span>Rp1.960.000</span></div>
+        <div class="mini-barcode" aria-hidden="true"></div>
+        <p class="code-lbl">TIX-2026-8841-BAR</p>
+        <p class="stamp">SIAP TUKAR BARCODE</p>
+      </aside>
+    </div>
+
+    <!-- Bagian 3 Langkah -->
+    <section id="cara">
+      <div class="sec-h">
+        <h2>Tukar tiket dalam tiga langkah</h2>
+        <p>Proses cepat dan terverifikasi otomatis dengan barcode unik per transaksi.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Pilih tiket konser &amp; kategori</h3>
+          <p>Pilih jadwal konser dan kelas tiket yang diinginkan (Festival, VIP, Tribune, atau Early Bird), lalu atur jumlah tiket.</p>
+        </li>
+        <li>
+          <h3>Isi data &amp; terima kode booking</h3>
+          <p>Masukkan nama lengkap sesuai KTP, NIK, serta kontak aktif untuk menerbitkan e-ticket dan barcode digital unikmu.</p>
+        </li>
+        <li>
+          <h3>Scan barcode di booth venue</h3>
+          <p>Tunjukkan barcode digital beserta kartu identitas asli di booth penukaran venue untuk ditukar menjadi wristband masuk.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Bagian Katalog Tiket Konser -->
+    <section id="tiket">
+      <div class="sec-h">
+        <h2>Daftar Tiket Konser</h2>
+        <p>Harga belum termasuk biaya layanan admin Rp15.000 per tiket. Maksimal pembelian 10 tiket per kategori.</p>
+      </div>
+      <div class="tools">
+        <div class="chips" id="chips" role="group" aria-label="Kategori tiket"></div>
+        <input class="search" id="q" type="text" placeholder="Cari nama konser, artis, atau kota venue..." aria-label="Cari tiket konser">
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="note">Pastikan nama pemesan sesuai dengan kartu identitas (KTP/SIM/Paspor/Kartu Pelajar) yang akan dibawa saat penukaran barcode di lokasi acara.</p>
+    </section>
+
+    <!-- Bagian Ketentuan Penukaran -->
+    <section id="ketentuan">
+      <div class="sec-h">
+        <h2>Biaya dan ketentuan</h2>
+      </div>
+      <div class="info">
+        <div>
+          <h3>Biaya Layanan Admin</h3>
+          <p>Rp15.000 per tiket untuk pemrosesan sistem, penerbitan kode barcode unik, dan verifikasi gerbang venue.</p>
+        </div>
+        <div>
+          <h3>Penukaran Barcode di Venue</h3>
+          <p>Wajib membawa kartu identitas asli (KTP/Paspor) sesuai nama pemesan saat memindai barcode di loket penukaran.</p>
+        </div>
+        <div>
+          <h3>E-Ticket &amp; Barcode Unik</h3>
+          <p>Setiap barcode hanya berlaku untuk satu kali pemindaian (*single-scan*). Dilarang membagikan tangkapan layar barcode ke pihak lain.</p>
+        </div>
+        <div>
+          <h3>Kebijakan Reschedule / Refund</h3>
+          <p>Tiket yang sudah diterbitkan tidak dapat dibatalkan, kecuali terjadi penundaan atau pembatalan resmi dari pihak promotor.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <span><b>TIXBAR</b> — Sistem Penukaran Tiket Konser Barcode</span>
+      <span>Helpdesk Penukaran WhatsApp: <span id="waShow">+62 858-5163-8739</span></span>
+    </footer>
+  </main>
+
+  <!-- Floating Bottom Bar -->
+  <div class="float" id="float" hidden>
+    <button type="button" id="openCart2">
+      <span id="fCnt">0 tiket</span>
+      <span id="fTot">Lihat tiket - Rp0</span>
+    </button>
+  </div>
+
+  <!-- Slide-over Drawer / Sheet -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Tiket pilihanmu" hidden>
+    <header>
+      <h2>Tiket pilihanmu</h2>
+      <button class="x" id="close" type="button" aria-label="Tutup">&times;</button>
+    </header>
+    <div class="sbody">
+      <div id="lines"></div>
+      <div class="sum" id="sum"></div>
+
+      <!-- Form Pemesanan -->
+      <form id="form" novalidate>
+        <label for="nama">
+          Nama Lengkap (sesuai KTP)
+          <input id="nama" type="text" autocomplete="name" placeholder="Contoh: Raka Pratama Wijaya">
+        </label>
+        <label for="nik">
+          Nomor NIK / Identitas
+          <input id="nik" type="text" inputmode="numeric" maxlength="20" placeholder="16 digit NIK KTP / Nomor Paspor">
+        </label>
+        <label for="waInput">
+          Nomor WhatsApp Aktif
+          <input id="waInput" type="tel" autocomplete="tel" placeholder="Contoh: 081234567890">
+        </label>
+        <label for="email">
+          Alamat Email
+          <input id="email" type="email" autocomplete="email" placeholder="nama@email.com">
+        </label>
+        <label for="bayar">
+          Metode Pembayaran &amp; Verifikasi
+          <select id="bayar">
+            <option>QRIS Instan (Otomatis Terbit Barcode)</option>
+            <option>Virtual Account Bank (BCA / Mandiri / BNI / BRI)</option>
+            <option>Bayar di Loket Penukaran (On-Site Booth)</option>
+          </select>
+        </label>
+        <label for="cat">
+          Catatan Tambahan (Opsional)
+          <textarea id="cat" placeholder="Contoh: Penukaran hari H pukul 14.00 WIB, butuh akses kursi roda"></textarea>
+        </label>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn pri" type="submit" id="submit">Terbitkan E-Ticket &amp; Barcode</button>
+      </form>
+
+      <!-- Hasil E-Ticket Barcode Interaktif -->
+      <div class="result" id="result" hidden>
+        <p class="hint"><strong>E-Ticket Barcode berhasil diterbitkan!</strong> Simpan tangkapan layar, unduh, atau kirim salinan kode ke WhatsApp.</p>
+
+        <div class="ticket-box" id="ticketPrintArea">
+          <div class="t-head">TIXBAR E-TICKET</div>
+          <div class="t-meta" id="tMetaDate">VALID FOR VENUE BARCODE EXCHANGE</div>
+          <div class="barcode-wrap">
+            <svg id="barcodeSvg" viewBox="0 0 280 64" preserveAspectRatio="none" aria-label="Barcode Tiket Konser"></svg>
+            <div class="barcode-code" id="barcodeText">TIX-2026-0000</div>
+          </div>
+          <div class="t-holder" id="ticketHolderInfo"></div>
+        </div>
+
+        <textarea id="msg" readonly aria-label="Rincian e-ticket"></textarea>
+
+        <div class="row2">
+          <button class="btn pri" id="downloadTicket" type="button">Unduh / Cetak Barcode</button>
+          <a class="btn sec" id="wa" href="#" target="_blank" rel="noopener">Kirim ke WhatsApp</a>
+        </div>
+        <div class="row2">
+          <button class="btn sec" id="copy" type="button">Salin Detail Tiket</button>
+          <button class="btn sec" id="editOrder" type="button">Ubah Data</button>
+        </div>
+        <p class="hint" id="cmsg"></p>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      var WA_NUMBER = '6283856178503';
+      var ADMIN_FEE = 15000;
+
+      var CATS = [
+        ['all', 'Semua'],
+        ['festival', 'Festival'],
+        ['vip', 'VIP & VVIP'],
+        ['tribune', 'Tribune'],
+        ['early', 'Early Bird']
+      ];
+
+      var TICKETS = [
+        {
+          id: 't1',
+          v: 'GBK Stadium • Jakarta',
+          h: 12,
+          c: 'festival',
+          n: 'Soundrenaline 2026 — Festival Standing',
+          p: 450000,
+          d: 'Sabtu, 19 Des 2026 • Area berdiri tepat di depan panggung utama (Main Stage).'
+        },
+        {
+          id: 't2',
+          v: 'GBK Stadium • Jakarta',
+          h: 12,
+          c: 'vip',
+          n: 'Soundrenaline 2026 — VIP Lounge & Viewing',
+          p: 1150000,
+          d: 'Sabtu, 19 Des 2026 • Jalur masuk khusus, dek pandang tinggi, dan akses VIP Lounge.'
+        },
+        {
+          id: 't3',
+          v: 'Gambir Expo • Kemayoran',
+          h: 158,
+          c: 'early',
+          n: 'Synchronize Fest — Early Bird 3-Day Pass',
+          p: 550000,
+          d: '25–27 Des 2026 • Tiket terusan 3 hari penuh untuk 6 panggung musik lintas generasi.'
+        },
+        {
+          id: 't4',
+          v: 'Gambir Expo • Kemayoran',
+          h: 158,
+          c: 'festival',
+          n: 'Synchronize Fest — Daily Pass (Day 2)',
+          p: 325000,
+          d: 'Sabtu, 26 Des 2026 • Akses penuh seluruh area festival mulai pukul 14.00 WIB.'
+        },
+        {
+          id: 't5',
+          v: 'JIExpo • Jakarta',
+          h: 35,
+          c: 'vip',
+          n: 'Java Jazz Night — VVIP Front Row & Dinner',
+          p: 1450000,
+          d: 'Jumat, 8 Jan 2027 • Kursi bernomor baris depan panggung utama + paket jamuan malam.'
+        },
+        {
+          id: 't6',
+          v: 'JIExpo • Jakarta',
+          h: 35,
+          c: 'tribune',
+          n: 'Java Jazz Night — Tribune Hall B',
+          p: 375000,
+          d: 'Jumat, 8 Jan 2027 • Tempat duduk bertingkat dengan akustik jernih dan nyaman.'
+        },
+        {
+          id: 't7',
+          v: 'Jatim Expo • Surabaya',
+          h: 210,
+          c: 'festival',
+          n: 'East Java Indie Fest — Festival A',
+          p: 220000,
+          d: 'Minggu, 17 Jan 2027 • Konser kolaborasi band indie nasional, bebas bergerak di area depan.'
+        },
+        {
+          id: 't8',
+          v: 'Jatim Expo • Surabaya',
+          h: 210,
+          c: 'early',
+          n: 'East Java Indie Fest — Presale Couple (2 Org)',
+          p: 380000,
+          d: 'Minggu, 17 Jan 2027 • Paket hemat 2 tiket masuk sekaligus dalam satu kode barcode.'
+        },
+        {
+          id: 't9',
+          v: 'Eldorado Dome • Bandung',
+          h: 278,
+          c: 'tribune',
+          n: 'Bandung Symphony & Rock — Tribune Center',
+          p: 290000,
+          d: 'Sabtu, 23 Jan 2027 • Pandangan lurus ke tengah panggung dengan kursi bernomor.'
+        },
+        {
+          id: 't10',
+          v: 'Eldorado Dome • Bandung',
+          h: 278,
+          c: 'vip',
+          n: 'Bandung Symphony & Rock — VIP Soundcheck',
+          p: 890000,
+          d: 'Sabtu, 23 Jan 2027 • Termasuk sesi soundcheck sore, lanyard eksklusif, dan fast track.'
+        }
+      ];
+
+      var cart = {};
+      var cat = 'all';
+      var query = '';
+      var lastGeneratedCode = '';
+
+      // Muat keranjang dari localStorage jika ada
+      try {
+        var saved = JSON.parse(localStorage.getItem('tixbar-cart') || '{}');
+        if (saved && typeof saved === 'object') {
+          for (var k in saved) {
+            if (TICKETS.some(function (m) { return m.id === k; }) && saved[k] > 0) {
+              cart[k] = saved[k];
+            }
+          }
+        }
+      } catch (e) {}
+
+      var $ = function (id) { return document.getElementById(id); };
+      var rp = function (n) { return 'Rp' + n.toLocaleString('id-ID'); };
+      var byId = function (id) { return TICKETS.filter(function (m) { return m.id === id; })[0]; };
+
+      function esc(t) {
+        return String(t).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+
+      function totals() {
+        var q = 0, sub = 0;
+        for (var id in cart) {
+          q += cart[id];
+          sub += cart[id] * byId(id).p;
+        }
+        return {
+          q: q,
+          sub: sub,
+          fee: q * ADMIN_FEE,
+          all: sub + q * ADMIN_FEE
+        };
+      }
+
+      function save() {
+        try {
+          localStorage.setItem('tixbar-cart', JSON.stringify(cart));
+        } catch (e) {}
+      }
+
+      function drawChips() {
+        $('chips').innerHTML = CATS.map(function (c) {
+          return '<button type="button" class="chip" data-cat="' + c[0] + '" aria-pressed="' + (cat === c[0]) + '">' + c[1] + '</button>';
+        }).join('');
+      }
+
+      function drawGrid() {
+        var list = TICKETS.filter(function (m) {
+          var okc = cat === 'all' || m.c === cat;
+          var t = (m.n + ' ' + m.v + ' ' + m.d).toLowerCase();
+          return okc && (!query || t.indexOf(query) > -1);
+        });
+
+        if (!list.length) {
+          $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Tiket konser tidak ditemukan untuk kata kunci tersebut. Coba pilih kategori "Semua" atau hapus pencarian.</div>';
+          return;
+        }
+
+        $('grid').innerHTML = list.map(function (m) {
+          var n = cart[m.id] || 0;
+          var act = n
+            ? '<div class="stepper"><button type="button" data-act="dec" data-id="' + m.id + '" aria-label="Kurangi tiket">&minus;</button><span>' + n + '</span><button type="button" data-act="inc" data-id="' + m.id + '" aria-label="Tambah tiket">+</button></div>'
+            : '<button type="button" class="add" data-act="inc" data-id="' + m.id + '">Pilih</button>';
+
+          return '<article class="item">' +
+            '<div class="top">' +
+              '<div class="mono" style="--h:' + m.h + '">' + esc(m.n.charAt(0)) + '</div>' +
+              '<div>' +
+                '<div class="store">' + esc(m.v) + '</div>' +
+                '<h3>' + esc(m.n) + '</h3>' +
+              '</div>' +
+            '</div>' +
+            '<p class="desc">' + esc(m.d) + '</p>' +
+            '<div class="foot">' +
+              '<span class="price">' + rp(m.p) + '</span>' +
+              act +
+            '</div>' +
+          '</article>';
+        }).join('');
+      }
+
+      function drawCart() {
+        var t = totals();
+        $('cnt').textContent = t.q;
+        $('float').hidden = t.q === 0;
+        $('fCnt').textContent = t.q + ' tiket dipilih';
+        $('fTot').textContent = 'Lihat tiket - ' + rp(t.all);
+
+        var ids = Object.keys(cart);
+        if (!ids.length) {
+          $('lines').innerHTML = '<div class="empty">Belum ada tiket konser yang dipilih. Silakan pilih kategori tiket terlebih dahulu.</div>';
+          $('sum').hidden = true;
+          $('submit').disabled = true;
+        } else {
+          $('lines').innerHTML = ids.map(function (id) {
+            var m = byId(id);
+            return '<div class="line">' +
+              '<div class="nm"><b>' + esc(m.n) + '</b><small>' + esc(m.v) + ' &bull; ' + rp(m.p) + '</small></div>' +
+              '<div class="stepper">' +
+                '<button type="button" data-act="dec" data-id="' + id + '" aria-label="Kurangi tiket">&minus;</button>' +
+                '<span>' + cart[id] + '</span>' +
+                '<button type="button" data-act="inc" data-id="' + id + '" aria-label="Tambah tiket">+</button>' +
+              '</div>' +
+            '</div>';
+          }).join('');
+
+          $('sum').hidden = false;
+          $('sum').innerHTML =
+            '<div class="row"><span>Subtotal harga tiket</span><span>' + rp(t.sub) + '</span></div>' +
+            '<div class="row"><span>Biaya layanan admin (' + t.q + ' tiket)</span><span>' + rp(t.fee) + '</span></div>' +
+            '<div class="row t"><span>Total pembayaran</span><span>' + rp(t.all) + '</span></div>';
+
+          $('submit').disabled = false;
+        }
+      }
+
+      function change(id, d) {
+        var n = (cart[id] || 0) + d;
+        if (n <= 0) {
+          delete cart[id];
+        } else {
+          cart[id] = Math.min(n, 10);
+        }
+        save();
+        drawGrid();
+        drawCart();
+        $('result').hidden = true;
+        $('form').hidden = !Object.keys(cart).length;
+      }
+
+      // Generate deterministik 1D Code-128 style SVG barcode dari string kode unik
+      function renderBarcodeSVG(codeStr) {
+        var svg = $('barcodeSvg');
+        var bars = [];
+        var x = 6;
+        // Start guard bars
+        bars.push({ x: x, w: 2 }); x += 4;
+        bars.push({ x: x, w: 1 }); x += 3;
+        bars.push({ x: x, w: 3 }); x += 5;
+
+        for (var i = 0; i < codeStr.length; i++) {
+          var ch = codeStr.charCodeAt(i);
+          for (var b = 0; b < 4; b++) {
+            var bit = (ch >> (b * 2)) & 3;
+            var barW = (bit % 3) + 1;
+            var gapW = ((ch + b) % 2) + 2;
+            if (x + barW < 264) {
+              bars.push({ x: x, w: barW });
+            }
+            x += barW + gapW;
+          }
+        }
+
+        // Stop guard bars
+        bars.push({ x: 266, w: 2 });
+        bars.push({ x: 270, w: 1 });
+        bars.push({ x: 273, w: 3 });
+
+        svg.innerHTML = bars.map(function (bar) {
+          return '<rect x="' + bar.x + '" y="0" width="' + bar.w + '" height="64" fill="#10302d" />';
+        }).join('');
+      }
+
+      // Event Listeners Filter, Search & Stepper
+      $('chips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-cat]');
+        if (!b) return;
+        cat = b.getAttribute('data-cat');
+        drawChips();
+        drawGrid();
+      });
+
+      $('q').addEventListener('input', function (e) {
+        query = e.target.value.trim().toLowerCase();
+        drawGrid();
+      });
+
+      function onStep(e) {
+        var b = e.target.closest('[data-act]');
+        if (!b) return;
+        change(b.getAttribute('data-id'), b.getAttribute('data-act') === 'inc' ? 1 : -1);
+      }
+
+      $('grid').addEventListener('click', onStep);
+      $('lines').addEventListener('click', onStep);
+
+      // Drawer Buka/Tutup
+      function openSheet() {
+        $('scrim').hidden = false;
+        $('sheet').hidden = false;
+        if ($('result').hidden) {
+          $('form').hidden = !Object.keys(cart).length;
+        }
+        $('close').focus();
+      }
+
+      function closeSheet() {
+        $('scrim').hidden = true;
+        $('sheet').hidden = true;
+      }
+
+      $('openCart').addEventListener('click', openSheet);
+      $('openCart2').addEventListener('click', openSheet);
+      $('close').addEventListener('click', closeSheet);
+      $('scrim').addEventListener('click', closeSheet);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !$('sheet').hidden) closeSheet();
+      });
+
+      // Submit Form & Terbitkan E-Ticket Barcode
+      $('form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nama = $('nama').value.trim();
+        var nik = $('nik').value.trim();
+        var waUser = $('waInput').value.trim();
+        var email = $('email').value.trim();
+
+        if (!nama) {
+          $('err').textContent = 'Isi nama lengkap sesuai KTP untuk validasi di booth venue.';
+          $('nama').focus();
+          return;
+        }
+        if (!nik || nik.length < 6) {
+          $('err').textContent = 'Masukkan nomor NIK KTP atau nomor identitas yang valid.';
+          $('nik').focus();
+          return;
+        }
+        if (!waUser || waUser.length < 8) {
+          $('err').textContent = 'Masukkan nomor WhatsApp aktif untuk pengiriman bukti booking.';
+          $('waInput').focus();
+          return;
+        }
+        if (!email || email.indexOf('@') === -1) {
+          $('err').textContent = 'Masukkan alamat email aktif yang valid.';
+          $('email').focus();
+          return;
+        }
+
+        $('err').textContent = '';
+        var t = totals();
+
+        // Buat kode unik e-ticket
+        var rand = Math.floor(1000 + Math.random() * 9000);
+        var initials = nama.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3).padEnd(3, 'X');
+        lastGeneratedCode = 'TIX-2026-' + initials + rand;
+
+        var maskedNik = nik.length > 6
+          ? nik.slice(0, 4) + '********' + nik.slice(-4)
+          : nik;
+
+        renderBarcodeSVG(lastGeneratedCode);
+        $('barcodeText').textContent = lastGeneratedCode;
+
+        var itemSummaryHtml = Object.keys(cart).map(function (id) {
+          var m = byId(id);
+          return '<div>&bull; ' + cart[id] + 'x ' + esc(m.n) + '</div>';
+        }).join('');
+
+        $('ticketHolderInfo').innerHTML =
+          '<div><strong>Pemegang Tiket:</strong> ' + esc(nama) + '</div>' +
+          '<div><strong>No. Identitas:</strong> ' + esc(maskedNik) + '</div>' +
+          '<div><strong>Jumlah:</strong> ' + t.q + ' Tiket (' + rp(t.all) + ')</div>' +
+          '<div style="margin-top:4px">' + itemSummaryHtml + '</div>';
+
+        var lines = [];
+        lines.push(
+          '*E-TICKET BARCODE TIXBAR*',
+          'Kode Barcode: *' + lastGeneratedCode + '*',
+          'Nama Pemesan: ' + nama,
+          'No. Identitas: ' + nik,
+          'WhatsApp: ' + waUser,
+          'Email: ' + email,
+          '',
+          'Rincian Tiket Konser:'
+        );
+
+        Object.keys(cart).forEach(function (id) {
+          var m = byId(id);
+          lines.push('- ' + cart[id] + 'x ' + m.n + ' (' + m.v + ') = ' + rp(cart[id] * m.p));
+        });
+
+        lines.push(
+          '',
+          'Subtotal Tiket: ' + rp(t.sub),
+          'Biaya Admin: ' + rp(t.fee),
+          'Total Bayar: *' + rp(t.all) + '*',
+          'Metode: ' + $('bayar').value
+        );
+
+        var catText = $('cat').value.trim();
+        if (catText) {
+          lines.push('Catatan: ' + catText);
+        }
+        lines.push('', '_Tunjukkan kode barcode ini beserta KTP asli di booth penukaran venue._');
+
+        var fullText = lines.join('\n');
+        $('msg').value = fullText;
+        $('wa').href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(fullText);
+
+        $('form').hidden = true;
+        $('result').hidden = false;
+        $('cmsg').textContent = '';
+        $('result').scrollIntoView({ block: 'nearest' });
+      });
+
+      // Tombol Ubah Data
+      $('editOrder').addEventListener('click', function () {
+        $('result').hidden = true;
+        $('form').hidden = false;
+      });
+
+      // Tombol Unduh / Cetak Barcode (Export PNG via Canvas atau Print)
+      $('downloadTicket').addEventListener('click', function () {
+        try {
+          var canvas = document.createElement('canvas');
+          canvas.width = 640;
+          canvas.height = 380;
+          var ctx = canvas.getContext('2d');
+
+          // Background kartu putih
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Border luar
+          ctx.strokeStyle = '#0e4f48';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+
+          // Header
+          ctx.fillStyle = '#0e4f48';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('TIXBAR — E-TICKET BARCODE', canvas.width / 2, 66);
+
+          ctx.fillStyle = '#4f6b67';
+          ctx.font = '16px monospace';
+          ctx.fillText('VALID FOR VENUE WRISTBAND EXCHANGE', canvas.width / 2, 92);
+
+          // Gambar ulang batang barcode ke canvas
+          var svgRects = $('barcodeSvg').querySelectorAll('rect');
+          var scaleX = 1.6;
+          var offsetX = (canvas.width - 280 * scaleX) / 2;
+          ctx.fillStyle = '#10302d';
+          for (var i = 0; i < svgRects.length; i++) {
+            var rx = parseFloat(svgRects[i].getAttribute('x')) * scaleX + offsetX;
+            var rw = parseFloat(svgRects[i].getAttribute('width')) * scaleX;
+            ctx.fillRect(rx, 118, rw, 110);
+          }
+
+          // Kode tiket
+          ctx.fillStyle = '#10302d';
+          ctx.font = 'bold 22px monospace';
+          ctx.fillText(lastGeneratedCode, canvas.width / 2, 260);
+
+          // Nama pemesan & jumlah tiket
+          var t = totals();
+          ctx.font = '16px sans-serif';
+          ctx.fillText('Pemesan: ' + $('nama').value.trim() + '  |  Total: ' + t.q + ' Tiket', canvas.width / 2, 302);
+
+          ctx.fillStyle = '#1b7f4b';
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText('WAJIB BAWA KTP ASLI SAAT PENUKARAN DI VENUE', canvas.width / 2, 336);
+
+          var link = document.createElement('a');
+          link.download = lastGeneratedCode + '.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          $('cmsg').textContent = 'Gambar E-Ticket Barcode (' + lastGeneratedCode + '.png) berhasil diunduh.';
+        } catch (err) {
+          window.print();
+        }
+      });
+
+      // Tombol Salin Detail Tiket (menggunakan execCommand sesuai standar kompilasi iframe)
+      $('copy').addEventListener('click', function () {
+        var ta = $('msg');
+        ta.focus();
+        ta.select();
+        try {
+          var ok = document.execCommand('copy');
+          $('cmsg').textContent = ok
+            ? 'Rincian e-ticket & kode barcode berhasil disalin.'
+            : 'Teks sudah dipilih, tekan Ctrl+C / Salin di perangkatmu.';
+        } catch (e) {
+          $('cmsg').textContent = 'Teks sudah dipilih, tekan Salin di perangkatmu.';
+        }
+      });
+
+      $('waShow').textContent = '+' + WA_NUMBER.replace(/^(\d{2})(\d{3})(\d{4})(\d+)$/, '$1 $2-$3-$4');
+      drawChips();
+      drawGrid();
+      drawCart();
+    })();
+  </script>
+</body>
+</html>
